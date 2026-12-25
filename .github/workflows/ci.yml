@@ -20,7 +20,7 @@ jobs:
           cache: 'maven'
       - name: Run Maven Tests
         working-directory: backend
-        run: ./mvnw test -B
+        run: chmod +x mvnw && ./mvnw test -B
 
   frontend:
     name: Frontend Build & Test
