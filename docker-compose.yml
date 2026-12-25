@@ -1,0 +1,51 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: syncforge-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-syncforge}
+      POSTGRES_USER: ${POSTGRES_USER:-syncforge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-syncforge_dev_password}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - syncforge_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-syncforge} -d ${POSTGRES_DB:-syncforge}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../infrastructure/docker/Dockerfile.backend
+    container_name: syncforge-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-syncforge}
+      POSTGRES_USER: ${POSTGRES_USER:-syncforge}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-syncforge_dev_password}
+      JWT_SECRET: ${JWT_SECRET:-dev-only-syncforge-super-secret-jwt-key-change-in-production-32bytes-min}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      SERVER_PORT: 8080
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: ../infrastructure/docker/Dockerfile.frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080/api/v1}
+        VITE_WS_URL: ${VITE_WS_URL:-http://localhost:8080/ws}
+    container_name: syncforge-frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  syncforge_pgdata:
